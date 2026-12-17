@@ -170,3 +170,57 @@ else:
         if os.path.exists(HISTORY_FILE):
             os.remove(HISTORY_FILE)
         st.rerun()
+# ========== STATISTIK PERSEBARAN BUAH ==========
+st.divider()
+st.subheader("🌍 Persebaran Buah di Berbagai Daerah")
+st.write("Data simulasi 40.000 baris untuk gambaran besar distribusi buah.")
+
+try:
+    df_persebaran = pd.read_csv('data_persebaran.csv')
+
+    col1, col2 = st.columns(2)
+    with col1:
+        filter_buah = st.multiselect(
+            "Filter Jenis Buah:",
+            options=df_persebaran['jenis_buah'].unique(),
+            default=df_persebaran['jenis_buah'].unique()
+        )
+    with col2:
+        filter_kondisi = st.multiselect(
+            "Filter Kondisi:",
+            options=df_persebaran['kondisi'].unique(),
+            default=df_persebaran['kondisi'].unique()
+        )
+
+    df_filtered = df_persebaran[
+        (df_persebaran['jenis_buah'].isin(filter_buah)) &
+        (df_persebaran['kondisi'].isin(filter_kondisi))
+    ]
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Total Data", f"{len(df_filtered):,}")
+    col2.metric("Total Ton", f"{df_filtered['jumlah_ton'].sum():,.1f}")
+    col3.metric("Daerah Terbanyak", df_filtered['daerah'].value_counts().idxmax())
+
+    st.write("**Total Buah per Daerah (ton):**")
+    per_daerah = df_filtered.groupby('daerah')['jumlah_ton'].sum().sort_values(ascending=False)
+    st.bar_chart(per_daerah)
+
+    st.write("**Distribusi Segar vs Busuk per Jenis Buah:**")
+    pivot = df_filtered.groupby(['jenis_buah', 'kondisi'])['jumlah_ton'].sum().unstack(fill_value=0)
+    st.bar_chart(pivot)
+
+    st.write("**Proporsi Jenis Buah:**")
+    fig2 = px.pie(
+        df_filtered, names='jenis_buah', values='jumlah_ton',
+        title="Proporsi Jumlah Buah (ton)"
+    )
+    st.plotly_chart(fig2, use_container_width=True)
+
+    st.write("**Top 10 Daerah dengan Buah Terbanyak:**")
+    top10 = per_daerah.head(10).reset_index()
+    top10.columns = ['Daerah', 'Total (ton)']
+    st.dataframe(top10, use_container_width=True)
+
+except FileNotFoundError:
+    st.warning("File data_persebaran.csv tidak ditemukan. Upload dulu ke repo.")
